@@ -481,7 +481,18 @@ time { font-variant-numeric: tabular-nums; }
   background: #fff;
   box-shadow: 0 1px 0 #d2d2d2;
 }
-.pipe-table { min-width: 1080px; width: max-content; }
+.pipe-table { min-width: 1180px; width: max-content; }
+.pipe-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin: 4px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--pf-v5-global--BorderColor--100, #d2d2d2);
+}
+.pipe-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.pipe-counts { display: flex; flex-wrap: wrap; gap: 8px; }
 .pipe-rel { min-width: 108px; }
 .col-astro { min-width: 118px; padding-left: 12px; }
 td.check-name { min-width: 220px; font-weight: 600; word-break: break-word; }
@@ -829,16 +840,39 @@ a.io-rules-card:hover { border-color: var(--pf-v5-global--BorderColor--200, #8a8
   line-height: 1;
 }
 .expand:hover, .pipe-row.is-open .expand { border-color: var(--pf-v5-global--primary-color--100, #06c); color: var(--pf-v5-global--primary-color--100, #06c); }
-.pipe-id { font-weight: 600; word-break: break-word; }
+.pipe-id { font-weight: 600; word-break: break-word; white-space: nowrap; }
 .pipe-id a.dag-link { text-decoration: underline; text-underline-offset: 2px; }
+.pipe-title { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.pipe-title strong { font-weight: 600; }
+.pipe-badges { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 2px; align-items: center; }
+.pipe-name { white-space: nowrap; }
+.pipe-stack { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.pipe-k { color: var(--pf-v5-global--Color--200, #6a6e73); font-size: 11px; }
+.pipe-subtle { font-size: 12px; color: var(--pf-v5-global--Color--200, #6a6e73); }
+.pipe-time { font-weight: 600; white-space: nowrap; }
+.pipe-overall { font-weight: 700; font-size: 14px; white-space: nowrap; }
+.pipe-overall.ok { color: var(--pf-v5-global--success-color--100, #3e8635); }
+.pipe-overall.warn { color: var(--pf-v5-global--warning-color--100, #f0ab00); }
+.pipe-overall.bad { color: var(--pf-v5-global--danger-color--100, #c9190b); }
+.pipe-overall.info { color: var(--pf-v5-global--info-color--100, #2b9af3); }
+.pipe-overall.muted { color: var(--pf-v5-global--Color--200, #6a6e73); font-weight: 600; }
+.pipe-row.is-failed td { background: var(--pf-v5-global--palette--red-50, #faeae8); }
+.pipe-row.is-running td { background: var(--pf-v5-global--palette--blue-50, #e7f1fa); }
+.rel-ok { color: var(--pf-v5-global--success-color--100, #3e8635); }
+.rel-warn { color: var(--pf-v5-global--warning-color--200, #795600); }
+.rel-bad { color: var(--pf-v5-global--danger-color--100, #c9190b); }
+.rel-muted, .rel-info { color: var(--pf-v5-global--Color--100, #151515); }
 .pipe-meta { margin-top: 4px; color: var(--pf-v5-global--Color--200, #6a6e73); font-size: 12px; }
 a.astro-open {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
   color: var(--pf-v5-global--link--Color, #06c);
-  font-weight: 600;
+  font-weight: 400;
   font-size: 14px;
 }
+a.astro-open .pipe-ext { flex: none; }
 .pipe-note { margin-top: 6px; font-size: 12px; max-width: 220px; }
 .pipe-status .pf-v5-c-label + .pipe-meta { margin-top: 6px; }
 .flag {
@@ -855,18 +889,7 @@ a.astro-open {
 .flag.custom { color: #5e40be; background: #f2f0fc; border-color: #c8bede; }
 .pipe-row.is-custom { background: #faf9fd; }
 .col-astro { white-space: nowrap; width: 1%; }
-.run-clock { line-height: 1.3; }
-.run-time { font-weight: 600; }
-.run-date { font-size: 12px; color: var(--pf-v5-global--Color--200, #6a6e73); }
-.pipe-timing { font-size: 13px; white-space: nowrap; }
-.pipe-timing div { display: flex; gap: 8px; margin: 0 0 4px; }
-.pipe-timing span { color: var(--pf-v5-global--Color--200, #6a6e73); min-width: 72px; }
-.rel-stack { display: grid; gap: 4px; min-width: 88px; }
-.rel-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
-.rel-row span { color: var(--pf-v5-global--Color--200, #6a6e73); }
-.rel-row.ok strong { color: var(--pf-v5-global--success-color--100, #3e8635); }
-.rel-row.warn strong { color: #795600; }
-.rel-row.bad strong { color: var(--pf-v5-global--danger-color--100, #c9190b); }
+.pipe-stack > span { white-space: nowrap; }
 .detail-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
