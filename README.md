@@ -187,15 +187,49 @@ Live quality is per data product in config. Override `database`, `schema`, and `
 | Validation | `{database}.QUALITY.VALIDATION_RESULT` | `quality.validation.enabled` |
 | dbt / Elementary | `{database}.DBTLOGS.ELEMENTARY_TEST_RESULTS` | `quality.dbt.enabled` |
 
-Health Score v2 is computed in process: only `FAILED` deducts, `UNKNOWN` dimensions have weight 0, coverage caps apply, and Astro / Fivetran freshness/pipeline virtual checks still contribute (except custom DAGs).
+Health Score v2 is computed in process: only `FAILED` deducts. Points, weights, coverage caps, and time-decay live in the `score` object. Omit a field to keep the default. Details are in [setup/warehouse.md](setup/warehouse.md).
 
-## Lineage (warehouse mart)
+```json
+"score": { "points_critical": 8, "weight_freshness": 40, "cde_multiplier": 1 }
+```
 
-The Lineage tab is **not** live. It reads `{observability_db}.MARTS.DP_LINEAGE` (override with the `lineage` block in config): upstream sources, downstream consumers, blast radius, and neighbor health. In demo mode the same shape is in `demo.lineage`. For source-aligned products, live Fivetran connections replace generic `fivetran_db` chips with one node per (schema, connector type, environment). The console filters those chips to the selected environment (Production by default).
+## Warehouse marts
 
-**Pipeline** prefers live Airflow for dag_ids returned by `astro.deployments`. Catalog products with no match there are filled from `{observability_db}.MARTS.PIPELINE_STATUS` (override with the `pipeline` block; defaults to the same database/schema as lineage). List every Airflow deployment you want live; the mart covers the rest without putting hostnames in Go. Live Fivetran is scored with the same clock as DAGs but rendered on Lineage, not as extra DAG rows.
+Airflow and Fivetran are enough for a live pipeline. Lineage, the pipeline fill, and the overview trend are optional tables. Set `"enabled": false` if you do not have them, or point `database`, `schema`, and `table` at your own. Column lists are in [setup/warehouse.md](setup/warehouse.md).
 
-The overview **score trend** is `{observability_db}.MARTS.HEALTH_SCORE_SNAPSHOT` (override with the `health_snapshot` block; same database/schema as lineage by default). Each row is one product-day. Live checks replace today's warehouse point; products with no live checks keep the latest snapshot score.
+```json
+"lineage":         { "enabled": true, "database": "ANALYTICS", "schema": "MARTS", "table": "DP_LINEAGE" },
+"pipeline":        { "enabled": true, "database": "ANALYTICS", "schema": "MARTS", "table": "PIPELINE_STATUS" },
+"health_snapshot": { "enabled": true, "database": "ANALYTICS", "schema": "MARTS", "table": "HEALTH_SCORE_SNAPSHOT" }
+```
+
+A product matches when `data_product_id` or `data_product_name` equals the catalog id. One sample row of each:
+
+```sql
+insert into ANALYTICS.MARTS.DP_LINEAGE
+  (data_product_id, data_product_name, status, health_score, upstream_sources, downstream_consumers, blast_radius_count)
+values
+  ('orders', 'orders', 'TRUSTED', 92,
+   '[{"name":"src_orders","type":"fivetran_db","status":"UNKNOWN"}]',
+   '[{"name":"finance","type":"data_product","status":"CAUTION","health_score":74}]',
+   3);
+
+insert into ANALYTICS.MARTS.PIPELINE_STATUS
+  (data_product_id, dag_id, dag_status, dag_started_at, dag_completed_at, dag_duration_seconds,
+   dag_expected_interval_mins, dag_sla_minutes, dag_next_expected_at, is_primary_dag, astro_url)
+values
+  ('orders', 'dbt_orders_daily', 'SUCCESS', '2026-10-09 06:02:00', '2026-10-09 06:28:00', 1560,
+   1440, 360, '2026-10-10 06:02:00', true, 'https://airflow.example/prod/dags/dbt_orders_daily');
+
+insert into ANALYTICS.MARTS.HEALTH_SCORE_SNAPSHOT
+  (data_product_id, snapshot_date, health_score, status)
+values
+  ('orders', '2026-10-08', 91.0, 'TRUSTED');
+```
+
+Live Airflow still wins when the same `dag_id` comes from `astro.deployments`. The pipeline mart fills the rest. Once `dag_next_expected_at` is in the past, InOrbit reads the latest run from the deployment in `astro_url`, so a lagged mart row does not stay on screen as the previous success. The snapshot row is one product-day; live checks replace today's point.
+
+For a source-aligned product, live Fivetran connections replace generic `fivetran_db` chips on Lineage. Demo mode uses `demo.lineage` in `configs/demo.json` instead of these tables.
 
 Add **your** products under `data_products` in `configs/live.json` (gitignored). Include both `aggregate` and `source-aligned` types; the homepage filters by type. Matching still uses tags, `dag_ids`, and dag_id tokens. Source-aligned products also match Fivetran by destination schema, connector service, or explicit `fivetran_connector_ids`.
 
@@ -245,23 +279,25 @@ InOrbit is a small loop: **ingest → snapshot → evaluate → serve**. Each pi
 | Pin connectors that schema match misses | `fivetran_connector_ids` on the product |
 | Point at different quality tables | `quality.validation` / `quality.dbt` per product |
 | Demo a failure mode locally | `demo.dags` / `demo.checks` / `demo.connectors` in `configs/demo.json` |
-| Slow down or speed up polls | `-astro-run-seconds`, `-astro-tag-seconds`, `-quality-seconds`, `-clock-seconds` |
+| Slow down or speed up polls | flags or `INORBIT_*_SECONDS` env vars. See [Ingest, warehouse, and score](setup/warehouse.md) |
 | Swap the UI | anything that reads `/v1` (or delete `web.Mount`) |
 | Add a new live source later | new ingest package that upserts the same snapshot |
 
-Flags (defaults match the table below): `-addr`, `-mode` (`demo` \| `live`), `-config`, plus the four interval flags. `INORBIT_HTTP_ADDR`, `INORBIT_MODE`, and `INORBIT_CONFIG` work as env equivalents.
+Flags: `-addr`, `-mode` (`demo` \| `live`), `-config`, and the poll intervals below. The same intervals can be set with environment variables, which is what a container should use. `INORBIT_HTTP_ADDR`, `INORBIT_MODE`, and `INORBIT_CONFIG` select the process. Column lists for lineage, the pipeline mart, and the daily health snapshot — and the health-score knobs — are in [setup/warehouse.md](setup/warehouse.md). You do not need a prebuilt observability database. Point those three blocks at your own tables, or set `"enabled": false`.
 
 ### Poll intervals
 
 Opening a dashboard page does **not** start pollers. An expired UI cache only means the dashboard calls InOrbit again.
 
-| Loop | Default | I/O |
-|---|---|---|
-| SLA clock | 15s | none |
-| Airflow latest runs | 90s | Airflow API per deployment |
-| Fivetran connectors | 90s | Fivetran REST (same ticker as Airflow runs) |
-| Airflow DAG tags | 10 min | Airflow API |
-| Quality / dbt / marts | 5 min | Warehouse watermark (quality, lineage, pipeline, health snapshot). dbt tests follow the pipeline, not this poll. |
+| Loop | Default | Change it | I/O |
+|---|---|---|---|
+| SLA clock | 15s | `-clock-seconds` or `INORBIT_CLOCK_SECONDS` | none |
+| Airflow latest runs | 90s | `-astro-run-seconds` or `INORBIT_ASTRO_RUN_SECONDS` | Airflow API per deployment |
+| Fivetran connectors | 90s, same as Airflow | `-fivetran-seconds` or `INORBIT_FIVETRAN_SECONDS` (`0` keeps the Airflow interval) | Fivetran REST |
+| Airflow DAG tags | 10 min | `-astro-tag-seconds` or `INORBIT_ASTRO_TAG_SECONDS` | Airflow API |
+| Validation, Elementary, lineage, pipeline mart, health snapshot | 5 min | `-quality-seconds` or `INORBIT_QUALITY_SECONDS` | Warehouse. One poll reads all five. |
+
+`GET /v1/meta` reports the active intervals (`astro_run_poll_seconds`, `fivetran_poll_seconds`, `quality_poll_seconds`, and the rest). Raise an interval when a poll log is longer than the interval. Lower it only when the source actually changes faster than that. Memory stays small at a few hundred products; the limit is how long each poll takes, not the snapshot.
 
 ## 200 data products (memory and speed)
 
@@ -281,16 +317,3 @@ Measured on a 40-product live catalog (14 Airflow deployments, HTTP up after ing
 - **Do not poll quality faster than dbt.** Tests land when the pipeline runs. Default `-quality-seconds 300` (5 min). Parallel warehouse queries make each poll short; a shorter interval only repeats the same watermark.
 - **Airflow:** default `-astro-run-seconds 90` is enough when deployments fetch in parallel. Raise it only if a poll overruns.
 - **SLA clock:** in-process, no I/O; 15s stays cheap at 200.
-
-## Warehouse pipeline mart
-
-Live Airflow only sees deployments listed in config. If you already materialize pipeline status (the same table a mart-based console uses), InOrbit reads it and **merges** those rows: live Airflow and Fivetran win on the same identity, the mart fills everything else.
-
-```sql
--- replace database / product ids from your warehouse
-select dag_id, astro_url, astro_deployment_name, dag_status,
-       dag_freshness_status, dag_last_successful_run_at
-from {OBSERVABILITY_DB}.MARTS.PIPELINE_STATUS
-where lower(coalesce(data_product_name, data_product_id)) in ('alpha', 'beta')
-order by data_product_name, is_primary_dag desc, dag_id;
-```

@@ -15,10 +15,11 @@ Environment:
 - SNOWFLAKE_ACCOUNT
 - SLACK_BOT_TOKEN or SLACK_WEBHOOK_URL
 
-Poll flags (or env later):
-- -clock-seconds=15
-- -astro-run-seconds=90
-- -astro-tag-seconds=600
-- -quality-seconds=300
+Poll intervals (flag or env; see setup/warehouse.md):
+- INORBIT_CLOCK_SECONDS=15
+- INORBIT_ASTRO_RUN_SECONDS=90
+- INORBIT_FIVETRAN_SECONDS=0
+- INORBIT_ASTRO_TAG_SECONDS=600
+- INORBIT_QUALITY_SECONDS=300
 
 Local first: `make run` (demo). Do not deploy until live ingest against Airflow and the warehouse is tested from a workstation.
