@@ -246,22 +246,20 @@ function openLabel(d) {
 function fivetranLink(href, label, compact) {
   if (!href) return compact ? "" : "—";
   const text = label || "Open in Fivetran";
-  return `<a class="astro-open" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(text)}">${esc(text)}</a>`;
+  return `<a class="astro-open" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(text)}">${esc(text)}${extIcon()}</a>`;
+}
+
+function extIcon() {
+  return `<svg class="pipe-ext" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M3 3h4v1.5H4.5v8h8V9H14v5H3V3zm6 0h4v4h-1.5V5.56L6.28 10.78 5.22 9.72l5.22-5.22H9V3z"/></svg>`;
 }
 
 function astroLink(d, compact) {
   const href = d.astro_url;
   if (!href) return compact ? "" : "—";
   const label = openLabel(d);
-  const a = `<a class="astro-open" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="Open ${esc(d.dag_id)} in ${isFivetran(d) ? "Fivetran" : "Astro"}">${esc(label)}</a>`;
+  const a = `<a class="astro-open" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="Open ${esc(d.dag_id)} in ${isFivetran(d) ? "Fivetran" : "Astro"}">${esc(label)}${extIcon()}</a>`;
   if (compact) return a;
   return `${a}<div class="url-path">${esc(href)}</div>`;
-}
-
-function dagNameCell(d) {
-  const name = esc(d.dag_id);
-  if (!d.astro_url) return name;
-  return `<a class="dag-link" href="${esc(d.astro_url)}" target="_blank" rel="noopener noreferrer" title="${esc(openLabel(d))}">${name}</a>`;
 }
 
 function fmtSpan(v, empty) {
@@ -295,19 +293,33 @@ function fmtDuration(d) {
   }
   if (!sec) return "—";
   const total = Math.round(sec);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  if (h) return h + "h " + m + "m " + String(s).padStart(2, "0") + "s";
-  return m + "m " + String(s).padStart(2, "0") + "s";
+  if (total < 60) return total + "s";
+  const hrs = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (hrs > 0) {
+    const parts = [hrs + "hr", mins + "m"];
+    if (secs) parts.push(secs + "s");
+    return parts.join(" ");
+  }
+  return secs ? mins + "m " + secs + "s" : mins + "m";
 }
 
 function fmtRunClock(v) {
   const d = parseDate(v);
   if (!d) return "—";
-  const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(d);
+  const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(d);
   const day = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(d);
-  return `<div class="run-clock" title="${esc(fmtTime(v))}"><div class="run-time">${esc(time)}</div><div class="run-date">${esc(day)}</div></div>`;
+  return `<div class="pipe-stack" title="${esc(fmtTime(v))}"><strong class="pipe-time">${esc(time)}</strong><span class="pipe-subtle">${esc(day)}</span></div>`;
+}
+
+function fmtShortMins(v) {
+  if (v == null || v === "" || Number.isNaN(Number(v))) return "—";
+  const mins = Math.max(0, Math.round(Number(v)));
+  if (mins >= 1440 && mins % 1440 === 0) return (mins / 1440) + "d";
+  if (mins >= 60 && mins % 60 === 0) return (mins / 60) + "h";
+  if (mins >= 60) return Math.floor(mins / 60) + "h " + (mins % 60) + "m";
+  return mins + "m";
 }
 
 function overallPretty(status) {
@@ -324,75 +336,101 @@ function lastRunAt(d) {
   return d.dag_completed_at || d.dag_started_at || d.last_successful_at;
 }
 
+function pfLabel(text, color, outline) {
+  const mods = ["pf-v5-c-label", "pf-m-compact"];
+  if (color) mods.push("pf-m-" + color);
+  if (outline) mods.push("pf-m-outline");
+  return `<span class="${mods.join(" ")}"><span class="pf-v5-c-label__content"><span class="pf-v5-c-label__text">${esc(text)}</span></span></span>`;
+}
+
 function reliabilityCell(d) {
   const rows = [
     ["7d", d.dag_reliability_7d, d.dag_reliability_status_7d, d.dag_runs_7d],
     ["30d", d.dag_reliability_30d, d.dag_reliability_status_30d, d.dag_runs_30d],
     ["90d", d.dag_reliability_90d, d.dag_reliability_status_90d, d.dag_runs_90d],
   ];
-  return `<div class="rel-stack">${rows.map(([w, p, st, n]) =>
-    `<div class="rel-row ${healthClass(st)}" title="${esc((n || 0) + " runs in window")}"><span>${w}</span><strong>${esc(fmtPct(p))}</strong></div>`
+  return `<div class="pipe-stack">${rows.map(([w, p, st, n]) =>
+    `<span title="${esc((n || 0) + " runs")}"><span class="pipe-k">${w}:</span> <strong class="rel-${healthClass(st)}">${esc(fmtPct(p))}</strong></span>`
   ).join("")}</div>`;
 }
 
-function pipelineRows(d) {
-  const key = dagKey(d);
-  const open = !!state.expanded[key];
-  const note = d.dag_overall_status_description || "";
-  const custom = !!d.dag_is_custom;
-  const badges = [
-    d.is_primary_dag ? `<span class="flag">Primary</span>` : "",
-    d.dag_is_paused ? `<span class="flag muted">Paused</span>` : "",
-    custom ? `<span class="flag custom">Custom</span>` : "",
-  ].filter(Boolean).join("");
-  const freq = d.dag_frequency_display || (custom ? "Custom" : "Unscheduled");
-  const slaVal = custom && (d.dag_sla_minutes == null) ? "Not scored" : fmtSpan(d.dag_sla_minutes, "—");
-  const ageVal = d.dag_data_age_mins == null ? (lastRunAt(d) ? fmtSpan(ageMinsFrom(d), "No runs") : "No runs") : fmtSpan(d.dag_data_age_mins, "No runs");
-  const statusLabel = d.dag_is_paused ? labelAs("PAUSED", "Paused") : label(d.dag_status);
-  const main = `<tr class="pipe-row ${open ? "is-open" : ""} ${custom ? "is-custom" : ""}">
-    <td class="col-expand">
-      <button type="button" class="expand" data-expand="${esc(key)}" aria-expanded="${open}" aria-label="${open ? "Collapse" : "Expand"} ${esc(d.dag_id)}">
-        <span aria-hidden="true">${open ? "▾" : "▸"}</span>
-      </button>
-    </td>
-    <td class="pipe-name">
-      <div class="pipe-id">${dagNameCell(d)}</div>
-      <div class="pipe-meta">${esc(d.astro_deployment_name || (isFivetran(d) ? "Fivetran" : "Astro"))} · ${esc(d.pipeline_type || "DAG")}${badges ? " " + badges : ""}</div>
-    </td>
-    <td class="pipe-status">
-      ${statusLabel}
-      <div class="pipe-meta">${esc(d.trigger_type || (custom ? "Custom" : "—"))}</div>
-    </td>
-    <td>${slaLabel(d)}</td>
-    <td>${fmtRunClock(lastRunAt(d))}</td>
-    <td>${d.dag_next_expected_at ? fmtRunClock(d.dag_next_expected_at) : `<span class="muted-cell">${esc(custom ? "Custom" : "No next run")}</span>`}</td>
-    <td class="pipe-rel">${reliabilityCell(d)}${custom ? `<div class="pipe-meta">Not scored</div>` : ""}</td>
-    <td class="col-astro">${d.astro_url ? astroLink(d, true) : `<span class="muted-cell">—</span>`}</td>
-  </tr>`;
-  if (!open) return main;
-  return main + `<tr class="pipe-detail"><td colspan="8">
-    <div class="detail-grid">
-      <div><span>${isFivetran(d) ? "Fivetran" : "Astro"}</span>${astroLink(d)}</div>
-      <div><span>Run id</span>${esc(d.external_run_id || "—")}</div>
-      <div><span>Last success</span>${fmtWhen(d.last_successful_at)}</div>
-      <div><span>Started</span>${fmtWhen(d.dag_started_at)}</div>
-      <div><span>Status</span>${label(d.dag_overall_status)}</div>
-      <div><span>SLA</span>${slaLabel(d)}</div>
-      <div><span>Interval</span>${esc(freq)}</div>
-      <div><span>Age</span>${esc(ageVal)}</div>
-      <div><span>Duration</span>${esc(fmtDuration(d))}</div>
-      <div><span>SLA window</span>${esc(slaVal)}</div>
-      ${custom ? `<div><span>Custom</span>Excluded from health score and product SLA age</div>` : ""}
-      ${note ? `<div class="span2"><span>Note</span>${esc(note)}</div>` : ""}
-      ${d.error_message ? `<div class="span2"><span>Error</span>${esc(d.error_message)}</div>` : ""}
-    </div>
-  </td></tr>`;
+function runChip(d) {
+  if (d.dag_is_paused) return pfLabel("Paused", "grey", true);
+  const st = String(d.dag_status || "").toUpperCase();
+  if (st === "SUCCESS") return pfLabel("Success", "green");
+  if (st === "FAILED") return pfLabel("Failed", "red");
+  if (st === "RUNNING" || st === "QUEUED") return pfLabel("Running", "blue");
+  return pfLabel(pretty(st) || "Pending", "grey", true);
 }
 
-function ageMinsFrom(d) {
-  const t = parseDate(lastRunAt(d));
-  if (!t) return null;
-  return (Date.now() - t.getTime()) / 60000;
+function typeChip(d) {
+  const t = String(d.pipeline_type || "DAG").toUpperCase();
+  if (t === "DAG") return pfLabel("DAG", "purple");
+  if (t === "FIVETRAN") return pfLabel("Fivetran", "blue");
+  return pfLabel(pretty(t), "grey");
+}
+
+function overallCell(d) {
+  const st = String(d.dag_overall_status || "").toUpperCase();
+  const map = {
+    TRUSTED: ["Healthy", "ok"],
+    CAUTION: ["Caution", "warn"],
+    AT_RISK: ["At Risk", "warn"],
+    DELAYED: ["Delayed", "bad"],
+    FAILED: ["Failed", "bad"],
+    RUNNING: ["Running", "info"],
+    PAUSED: ["Paused", "muted"],
+  };
+  const pair = map[st] || [pretty(st) || "—", "muted"];
+  const desc = d.dag_overall_status_description || (String(d.dag_status || "").toUpperCase() === "FAILED" ? d.error_message : "");
+  return `<div class="pipe-stack"><span class="pipe-overall ${pair[1]}">${esc(pair[0])}</span>${desc ? `<span class="pipe-subtle">${esc(desc)}</span>` : ""}</div>`;
+}
+
+function slaChip(d) {
+  if (d.dag_is_custom) return `<span class="pipe-subtle">—</span>`;
+  const sla = String(d.dag_pipeline_sla_status || "").toUpperCase();
+  if (sla === "TRUSTED" || sla === "OK" || sla === "GREEN") return pfLabel("OK", "green");
+  if (sla === "CAUTION" || sla === "YELLOW" || sla === "AT_RISK") return pfLabel("At Risk", "gold");
+  if (sla === "BREACH" || sla === "RED") return pfLabel("Breach", "red");
+  return `<span class="pipe-subtle">—</span>`;
+}
+
+function timingCell(d) {
+  const freq = d.dag_frequency_display || (d.dag_is_custom ? "Custom" : "—");
+  const sla = d.dag_is_custom && d.dag_sla_minutes == null ? "—" : fmtShortMins(d.dag_sla_minutes);
+  return `<div class="pipe-stack">
+    <span><span class="pipe-k">Frequency:</span> ${esc(freq)}</span>
+    <span><span class="pipe-k">Duration:</span> ${esc(fmtDuration(d))}</span>
+    <span><span class="pipe-k">SLA:</span> ${esc(sla)}</span>
+  </div>`;
+}
+
+function pipelineBadges(d) {
+  const chips = [];
+  if (d.dag_is_custom) chips.push(pfLabel("Custom", "grey", true));
+  chips.push(runChip(d));
+  chips.push(typeChip(d));
+  if (d.trigger_type) chips.push(pfLabel(String(d.trigger_type).toUpperCase(), "grey", true));
+  return `<div class="pipe-badges">${chips.join("")}</div>`;
+}
+
+function pipelineRows(d) {
+  const st = String(d.dag_status || "").toUpperCase();
+  const row = st === "FAILED" ? "is-failed" : (st === "RUNNING" || st === "QUEUED" ? "is-running" : "");
+  const primary = d.is_primary_dag ? pfLabel("Primary", "blue", true) : "";
+  return `<tr class="pipe-row ${row}">
+    <td class="pipe-name">
+      <div class="pipe-title"><strong>${esc(d.dag_id)}</strong>${primary}</div>
+      ${pipelineBadges(d)}
+    </td>
+    <td>${overallCell(d)}</td>
+    <td>${slaChip(d)}</td>
+    <td>${fmtRunClock(lastRunAt(d))}</td>
+    <td>${d.dag_next_expected_at ? fmtRunClock(d.dag_next_expected_at) : `<span class="pipe-subtle">—</span>`}</td>
+    <td>${timingCell(d)}</td>
+    <td>${reliabilityCell(d)}</td>
+    <td class="col-astro">${d.astro_url ? astroLink(d, true) : `<span class="pipe-subtle">—</span>`}</td>
+  </tr>`;
 }
 
 function sortDAGs(list) {
@@ -1090,13 +1128,6 @@ function slaBadge(d) {
   return { text: pretty(d.dag_pipeline_sla_status) || "No SLA", cls: "muted" };
 }
 
-function slaLabel(d) {
-  if (d && d.dag_is_custom) return labelAs("CUSTOM", "Not scored");
-  const sla = slaBadge(d);
-  const key = sla.cls === "bad" ? "BREACH" : sla.cls === "warn" ? "CAUTION" : sla.cls === "ok" ? "OK" : "UNKNOWN";
-  return labelAs(key, sla.text);
-}
-
 function relForWindow(d) {
   const w = state.relWindow || "7d";
   if (w === "30d") return { pct: d.dag_reliability_30d, st: d.dag_reliability_status_30d, n: d.dag_runs_30d, key: "30d" };
@@ -1201,30 +1232,8 @@ function primaryFreshnessHTML(snap, hrefBase) {
     </div>`;
 }
 
-function connectorStripHTML(snap, hrefBase) {
-  const conns = snap.connectors || [];
-  if (!conns.length) return "";
-  const paused = conns.filter((c) => c.paused).length;
-  const failed = conns.filter((c) => String(c.status || "").toUpperCase() === "FAILED").length;
-  const running = conns.filter((c) => String(c.status || "").toUpperCase() === "RUNNING").length;
-  const types = [];
-  const seen = {};
-  conns.forEach((c) => {
-    const name = c.service_name || pretty(c.service);
-    if (name && !seen[name]) {
-      seen[name] = true;
-      types.push(name);
-    }
-  });
-  const typeBit = types.length ? " (" + types.slice(0, 4).join(", ") + (types.length > 4 ? ", …" : "") + ")" : "";
-  const bits = ["This product has " + connectorCountLabel(conns) + typeBit];
-  if (failed) bits.push(failed === 1 ? "1 failed" : failed + " failed");
-  if (running) bits.push(running === 1 ? "1 running" : running + " running");
-  if (paused) bits.push(paused === 1 ? "1 paused" : paused + " paused");
-  const text = bits.join(" · ") + ". Status is in the connector table. Failed or unhealthy connectors deduct health like a failed Airflow DAG.";
-  const href = hrefBase ? hrefBase + "?tab=lineage" : "";
-  const body = href ? `<a href="${esc(href)}">${esc(text)} View lineage</a>` : esc(text);
-  return `<div class="io-conn-strip">${body}</div>${connectorTableHTML(conns)}`;
+function connectorStripHTML(snap) {
+  return connectorTableHTML((snap && snap.connectors) || []);
 }
 
 function connectorTableHTML(conns) {
@@ -1421,6 +1430,7 @@ function dagGetters() {
     last: (d) => lastRunAt(d) || "",
     next: (d) => d.dag_next_expected_at || "",
     sla: (d) => d.dag_pipeline_sla_status,
+    dur: (d) => d.dag_duration_seconds,
     slamins: (d) => d.dag_sla_minutes,
     rel7: (d) => d.dag_reliability_7d,
     age: (d) => d.dag_data_age_mins,
@@ -1684,7 +1694,7 @@ function renderDetail(route) {
       return rowMatch(q, [d.dag_id, d.astro_deployment_name, d.dag_status, d.dag_overall_status, d.dag_freshness_status, d.astro_url, d.external_run_id, d.trigger_type, d.dag_frequency_display, d.dag_overall_status_description, d.is_primary_dag ? "primary" : "", d.dag_is_paused ? "paused" : "", d.dag_is_custom ? "custom" : ""]);
     });
     rows = applyTableSort(rows, dagGetters());
-    const dagFilterBar = tableToolbar(rows.length, all.length, "Filter pipelines by id or destination",
+    const dagFilterBar = tableToolbar(rows.length, all.length, "Filter pipelines",
       chipGroup([
         ["all", "All", all.length],
         ["failed", "Failed", failed],
@@ -1703,35 +1713,34 @@ function renderDetail(route) {
     const noDags = all.length === 0
       ? emptyRow(cols, "No active pipelines matched this product.", dagEmptyHint)
       : emptyRow(cols, "No pipelines match these filters.", "Clear the run or SLA chips, or the search box.");
-    const customCount = all.filter((d) => d.dag_is_custom).length;
     body = `
-      ${primaryFreshnessHTML(view, base)}
-      <div class="io-stat-row">
-        <div class="io-stat"><strong>${all.length}</strong><span>Pipelines</span></div>
-        <div class="io-stat"><strong>${failed}</strong><span>Failed</span></div>
-        <div class="io-stat"><strong>${running}</strong><span>Running</span></div>
-        <div class="io-stat"><strong>${atRisk}</strong><span>SLA risk</span></div>
+      <div class="pipe-head">
+        <h2>Pipeline Runs</h2>
+        <div class="pipe-counts">
+          ${pfLabel(ok + " Succeeded", "green")}
+          ${pfLabel(failed + " Failed", "red")}
+          ${pfLabel(running + " Running", "blue")}
+        </div>
       </div>
       ${dagFilterBar}
       <div class="io-table-wrap">
         <table class="pf-v5-c-table pf-m-compact pipe-table" role="grid">
           <thead><tr>
-            <th class="col-expand"><span class="vh">Expand</span></th>
             <th>${sortBtn("dag", "Pipeline")}</th>
-            <th>${sortBtn("run", "Status")}</th>
+            <th>${sortBtn("overall", "Status")}</th>
             <th>${sortBtn("sla", "SLA")}</th>
             <th>${sortBtn("last", "Last Run")}</th>
             <th>${sortBtn("next", "Next Run")}</th>
+            <th>${sortBtn("dur", "Timing")}</th>
             <th>${sortBtn("rel7", "Reliability")}</th>
-            <th>Open</th>
+            <th>Astro</th>
           </tr></thead>
           <tbody>
             ${rows.map((d) => pipelineRows(d)).join("") || noDags}
           </tbody>
         </table>
       </div>
-      ${connectorStripHTML(view, base)}
-      <p class="sub">${esc(pipelineCountLabel(all))} active${connectorCountLabel(view.connectors) ? " · " + esc(connectorCountLabel(view.connectors)) : ""}${customCount ? " · " + customCount + " custom (shown, excluded from scores)" : ""} · Status, SLA, last/next run on the table. Expand a row for interval, age, and URL. <strong>Open in Astro</strong> is on each DAG row. <strong>Open in Fivetran</strong> is on each connector row.</p>`;
+      ${connectorStripHTML(view, base)}`;
   } else if (tab === "quality") {
     const q = state.tableFilter.trim().toLowerCase();
     const src = state.sourceFilter;
