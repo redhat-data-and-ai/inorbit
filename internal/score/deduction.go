@@ -67,27 +67,34 @@ func TimeDecay(sev domain.Severity, status domain.CheckStatus, firstFailed *time
 	switch domain.Severity(strings.ToUpper(string(sev))) {
 	case domain.SevCritical:
 		if hours > cfg.TimeDecaySLACriticalHours*2 {
-			return 2
+			return nz(cfg.DecayCritical2x, 2)
 		}
 		if hours > cfg.TimeDecaySLACriticalHours {
-			return 1.5
+			return nz(cfg.DecayCritical, 1.5)
 		}
 	case domain.SevHigh:
 		if hours > cfg.TimeDecaySLAHighHours*2 {
-			return 2
+			return nz(cfg.DecayHigh2x, 2)
 		}
 		if hours > cfg.TimeDecaySLAHighHours {
-			return 1.5
+			return nz(cfg.DecayHigh, 1.5)
 		}
 	case domain.SevMedium:
 		if hours > cfg.TimeDecaySLAMediumHours*2 {
-			return 1.5
+			return nz(cfg.DecayMedium2x, 1.5)
 		}
 		if hours > cfg.TimeDecaySLAMediumHours {
-			return 1.25
+			return nz(cfg.DecayMedium, 1.25)
 		}
 	}
 	return 1
+}
+
+func nz(v, def float64) float64 {
+	if v == 0 {
+		return def
+	}
+	return v
 }
 
 // Apply fills deduction columns. Matches int_unified_checks: only FAILED deducts.

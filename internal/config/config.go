@@ -31,6 +31,7 @@ type File struct {
 	Lineage        LineageConfig   `json:"lineage"`
 	Pipeline       LineageConfig   `json:"pipeline"`
 	HealthSnapshot LineageConfig   `json:"health_snapshot"`
+	Score          ScoreConfig     `json:"score"`
 	DataProducts   []ProductConfig `json:"data_products"`
 	Demo           DemoSnapshot    `json:"demo"`
 }
