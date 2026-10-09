@@ -363,7 +363,7 @@ function pipelineRows(d) {
       ${statusLabel}
       <div class="pipe-meta">${esc(d.trigger_type || (custom ? "Custom" : "—"))}</div>
     </td>
-    <td>${custom ? labelAs("CUSTOM", "Not scored") : label(d.dag_pipeline_sla_status)}</td>
+    <td>${slaLabel(d)}</td>
     <td>${fmtRunClock(lastRunAt(d))}</td>
     <td>${d.dag_next_expected_at ? fmtRunClock(d.dag_next_expected_at) : `<span class="muted-cell">${esc(custom ? "Custom" : "No next run")}</span>`}</td>
     <td class="pipe-rel">${reliabilityCell(d)}${custom ? `<div class="pipe-meta">Not scored</div>` : ""}</td>
@@ -377,7 +377,7 @@ function pipelineRows(d) {
       <div><span>Last success</span>${fmtWhen(d.last_successful_at)}</div>
       <div><span>Started</span>${fmtWhen(d.dag_started_at)}</div>
       <div><span>Status</span>${label(d.dag_overall_status)}</div>
-      <div><span>SLA</span>${label(d.dag_pipeline_sla_status)}</div>
+      <div><span>SLA</span>${slaLabel(d)}</div>
       <div><span>Interval</span>${esc(freq)}</div>
       <div><span>Age</span>${esc(ageVal)}</div>
       <div><span>Duration</span>${esc(fmtDuration(d))}</div>
@@ -1085,9 +1085,16 @@ function slaBadge(d) {
   if (d.dag_is_custom) return { text: "Not scored", cls: "muted" };
   const sla = String(d.dag_pipeline_sla_status || "").toUpperCase();
   if (sla === "TRUSTED" || sla === "OK" || sla === "GREEN") return { text: "On schedule", cls: "ok" };
-  if (sla === "CAUTION" || sla === "YELLOW") return { text: "Watch SLA", cls: "warn" };
-  if (sla === "AT_RISK" || sla === "BREACH" || sla === "RED") return { text: "Behind schedule", cls: "bad" };
+  if (sla === "CAUTION" || sla === "YELLOW" || sla === "AT_RISK") return { text: "Watch SLA", cls: "warn" };
+  if (sla === "BREACH" || sla === "RED") return { text: "Past the SLA", cls: "bad" };
   return { text: pretty(d.dag_pipeline_sla_status) || "No SLA", cls: "muted" };
+}
+
+function slaLabel(d) {
+  if (d && d.dag_is_custom) return labelAs("CUSTOM", "Not scored");
+  const sla = slaBadge(d);
+  const key = sla.cls === "bad" ? "BREACH" : sla.cls === "warn" ? "CAUTION" : sla.cls === "ok" ? "OK" : "UNKNOWN";
+  return labelAs(key, sla.text);
 }
 
 function relForWindow(d) {

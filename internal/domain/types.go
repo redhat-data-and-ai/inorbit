@@ -344,6 +344,7 @@ type PollMeta struct {
 	Mode                  string        `json:"mode"`
 	ClockIntervalSeconds  int           `json:"clock_interval_seconds"`
 	AstroRunPollSeconds   int           `json:"astro_run_poll_seconds"`
+	FivetranPollSeconds   int           `json:"fivetran_poll_seconds"`
 	AstroTagPollSeconds   int           `json:"astro_tag_poll_seconds"`
 	QualityPollSeconds    int           `json:"quality_poll_seconds"`
 	LastAstroRunPoll      time.Time     `json:"last_astro_run_poll,omitempty"`

@@ -7,6 +7,7 @@ import (
 
 	"github.com/inorbit/inorbit/internal/config"
 	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/inorbit/inorbit/internal/score"
 )
 
 func TestLoadExpandsEnvAndSkipsEmptyURLs(t *testing.T) {
@@ -252,5 +253,24 @@ func TestLineageTableDefaults(t *testing.T) {
 	hs := cfg.HealthSnapshotTable()
 	if !hs.Enabled || hs.Database != "INORBIT_DB" || hs.Schema != "MARTS" || hs.Table != "HEALTH_SCORE_SNAPSHOT" {
 		t.Fatalf("health snapshot %+v", hs)
+	}
+}
+
+func TestScoreOverrideKeepsUnsetDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "live.json")
+	body := `{"data_products":[{"id":"alpha"}],"score":{"points_critical":4,"weight_freshness":40}}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := cfg.Score.Apply(score.DefaultConfig())
+	if got.PointsCritical != 4 || got.WeightFreshness != 40 {
+		t.Fatalf("overrides %+v", got)
+	}
+	if got.PointsHigh != 6 || got.WeightAccuracy != 25 || got.DecayCritical2x != 2 {
+		t.Fatalf("defaults changed %+v", got)
 	}
 }

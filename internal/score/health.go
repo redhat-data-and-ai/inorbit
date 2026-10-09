@@ -101,15 +101,23 @@ func scoreOne(dp domain.DataProduct, checks []domain.Check, cfg Config) domain.H
 	}
 	measured := len(scores)
 	_, freshnessMeasured := scores[domain.DimFreshness]
+	lowDims := cfg.CoverageCapLowDimensions
+	if lowDims <= 0 {
+		lowDims = 2
+	}
+	medDims := cfg.CoverageCapMediumDimensions
+	if medDims <= 0 {
+		medDims = 3
+	}
 	capped := raw
 	capApplied := false
 	switch {
 	case raw >= 100:
 		capped = 100
-	case measured <= 2:
+	case measured <= lowDims:
 		capped = math.Min(raw, cfg.CoverageCapLow)
 		capApplied = true
-	case measured <= 3:
+	case measured <= medDims:
 		capped = math.Min(raw, cfg.CoverageCapMedium)
 		capApplied = true
 	case !freshnessMeasured:

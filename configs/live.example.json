@@ -85,5 +85,20 @@
   "fivetran": {
     "api_key_env": "FIVETRAN_API_KEY",
     "api_secret_env": "FIVETRAN_API_SECRET"
+  },
+  "score": {
+    "trusted_threshold": 80,
+    "caution_threshold": 60,
+    "weight_freshness": 25,
+    "weight_accuracy": 25,
+    "weight_consistency": 20,
+    "weight_completeness": 15,
+    "weight_validity": 10,
+    "weight_uniqueness": 5,
+    "points_critical": 10,
+    "points_high": 6,
+    "points_medium": 3,
+    "points_low": 0,
+    "cde_multiplier": 1.5
   }
 }

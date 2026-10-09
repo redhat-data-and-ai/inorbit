@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -30,10 +31,11 @@ import (
 )
 
 type intervals struct {
-	clock   time.Duration
-	astro   time.Duration
-	tags    time.Duration
-	quality time.Duration
+	clock    time.Duration
+	astro    time.Duration
+	fivetran time.Duration
+	tags     time.Duration
+	quality  time.Duration
 }
 
 type liveAirflow struct {
@@ -56,10 +58,11 @@ func main() {
 	addr := flag.String("addr", env("INORBIT_HTTP_ADDR", ":8080"), "HTTP listen address")
 	mode := flag.String("mode", env("INORBIT_MODE", "demo"), "demo (catalog JSON) or live (Airflow API)")
 	configPath := flag.String("config", env("INORBIT_CONFIG", ""), "JSON config path (demo catalog or live overlay)")
-	clockSec := flag.Int("clock-seconds", 15, "SLA clock tick (no I/O)")
-	astroSec := flag.Int("astro-run-seconds", 90, "Airflow latest-run poll")
-	tagSec := flag.Int("astro-tag-seconds", 600, "Airflow DAG-tag poll")
-	qualitySec := flag.Int("quality-seconds", 300, "quality / dbt watermark poll (dbt follows the pipeline, default 5m)")
+	clockSec := flag.Int("clock-seconds", envPositive("INORBIT_CLOCK_SECONDS", 15), "SLA clock tick (no I/O)")
+	astroSec := flag.Int("astro-run-seconds", envPositive("INORBIT_ASTRO_RUN_SECONDS", 90), "Airflow latest-run poll")
+	ftSec := flag.Int("fivetran-seconds", envInt("INORBIT_FIVETRAN_SECONDS", 0), "Fivetran poll; 0 uses the Airflow run interval")
+	tagSec := flag.Int("astro-tag-seconds", envPositive("INORBIT_ASTRO_TAG_SECONDS", 600), "Airflow DAG-tag poll")
+	qualitySec := flag.Int("quality-seconds", envPositive("INORBIT_QUALITY_SECONDS", 300), "validation, Elementary, lineage, pipeline mart, and health snapshot poll")
 	flag.Parse()
 
 	lg := log.New(os.Stdout, "inorbit ", log.LstdFlags)
@@ -69,6 +72,7 @@ func main() {
 		m.Mode = *mode
 		m.ClockIntervalSeconds = *clockSec
 		m.AstroRunPollSeconds = *astroSec
+		m.FivetranPollSeconds = fivetranEvery(*ftSec, *astroSec)
 		m.AstroTagPollSeconds = *tagSec
 		m.QualityPollSeconds = *qualitySec
 	})
@@ -84,7 +88,7 @@ func main() {
 		ids := loadDemo(lg, st, eng, now, *configPath)
 		lg.Printf("demo catalog loaded: %d product(s) [%s]", len(ids), strings.Join(ids, ", "))
 	} else {
-		live = mustLive(lg, st, *configPath)
+		live = mustLive(lg, st, eng, *configPath)
 		eng.Recompute(now)
 		lg.Printf("live catalog loaded: %d product(s); HTTP listen starts before Airflow/quality ingest", len(live.products))
 	}
@@ -93,10 +97,11 @@ func main() {
 	httpSrv := &http.Server{Addr: *addr, Handler: web.Mount(srv.Handler())}
 
 	iv := intervals{
-		clock:   time.Duration(*clockSec) * time.Second,
-		astro:   time.Duration(*astroSec) * time.Second,
-		tags:    time.Duration(*tagSec) * time.Second,
-		quality: time.Duration(*qualitySec) * time.Second,
+		clock:    time.Duration(*clockSec) * time.Second,
+		astro:    time.Duration(*astroSec) * time.Second,
+		fivetran: time.Duration(fivetranEvery(*ftSec, *astroSec)) * time.Second,
+		tags:     time.Duration(*tagSec) * time.Second,
+		quality:  time.Duration(*qualitySec) * time.Second,
 	}
 
 	go runWorkers(ctx, lg, st, eng, alerts, iv, *mode, live)
@@ -122,7 +127,7 @@ func main() {
 	}
 }
 
-func mustLive(lg *log.Logger, st *store.Memory, configPath string) *liveAirflow {
+func mustLive(lg *log.Logger, st *store.Memory, eng *engine.Engine, configPath string) *liveAirflow {
 	if configPath == "" {
 		if _, err := os.Stat("configs/live.json"); err == nil {
 			configPath = "configs/live.json"
@@ -134,6 +139,7 @@ func mustLive(lg *log.Logger, st *store.Memory, configPath string) *liveAirflow 
 	if err != nil {
 		lg.Fatalf("load config %s: %v", configPath, err)
 	}
+	eng.Score = cfg.Score.Apply(eng.Score)
 	products := cfg.Products()
 	if len(products) == 0 {
 		lg.Fatalf("config %s: no data_products", configPath)
@@ -297,7 +303,7 @@ func pollAirflow(ctx context.Context, lg *log.Logger, st *store.Memory, eng *eng
 		return 0, err
 	}
 	st.SetLivePipeline(dags)
-	applyMergedPipeline(st, eng, live, now)
+	applyMergedPipeline(ctx, st, eng, live, now)
 	st.TouchAstroRuns(time.Now().UTC())
 	n := 0
 	for _, p := range live.products {
@@ -358,7 +364,7 @@ func pollPipelineMart(ctx context.Context, lg *log.Logger, st *store.Memory, eng
 	}
 	mapped := astro.MapMart(rows, live.products)
 	st.SetMartPipeline(mapped)
-	applyMergedPipeline(st, eng, live, now)
+	applyMergedPipeline(ctx, st, eng, live, now)
 	nProd := map[string]struct{}{}
 	for _, d := range mapped {
 		nProd[d.DataProductID] = struct{}{}
@@ -409,13 +415,17 @@ func pollFivetran(ctx context.Context, lg *log.Logger, st *store.Memory, eng *en
 	return len(conns), nil
 }
 
-func applyMergedPipeline(st *store.Memory, eng *engine.Engine, live *liveAirflow, now time.Time) {
+func applyMergedPipeline(ctx context.Context, st *store.Memory, eng *engine.Engine, live *liveAirflow, now time.Time) {
 	if live != nil {
 		live.pipeMu.Lock()
 		defer live.pipeMu.Unlock()
 	}
 	liveRows := st.LivePipeline()
-	astro.Apply(st, astro.MergeLiveAndMart(liveRows, st.MartPipeline()))
+	merged := astro.MergeLiveAndMart(liveRows, st.MartPipeline())
+	if live != nil && live.client != nil {
+		merged = live.client.RefreshDueMartRuns(ctx, merged, liveRows, now)
+	}
+	astro.Apply(st, merged)
 	eng.Recompute(now)
 }
 
@@ -454,6 +464,9 @@ func loadDemo(lg *log.Logger, st *store.Memory, eng *engine.Engine, now time.Tim
 		st.SetConnectors(p.ID, byConn[p.ID])
 		ids = append(ids, p.ID)
 	}
+	if cfg, err := config.Load(path); err == nil {
+		eng.Score = cfg.Score.Apply(eng.Score)
+	}
 	eng.Recompute(now)
 	seedDemoTrend(st, now)
 	st.TouchAstroRuns(now)
@@ -473,6 +486,12 @@ func runWorkers(ctx context.Context, lg *log.Logger, st *store.Memory, eng *engi
 	defer astroTick.Stop()
 	defer tags.Stop()
 	defer qualityTick.Stop()
+	var ftC <-chan time.Time
+	if iv.fivetran != iv.astro {
+		ftTick := time.NewTicker(iv.fivetran)
+		defer ftTick.Stop()
+		ftC = ftTick.C
+	}
 
 	for {
 		select {
@@ -487,11 +506,24 @@ func runWorkers(ctx context.Context, lg *log.Logger, st *store.Memory, eng *engi
 		case t := <-astroTick.C:
 			if mode == "demo" {
 				st.TouchAstroRuns(t)
+				if iv.fivetran == iv.astro {
+					st.TouchFivetran(t)
+				}
 				lg.Printf("astro run poll (demo): snapshot already in memory, no HTTP")
 				continue
 			}
 			if _, err := pollAirflow(ctx, lg, st, eng, live, t); err != nil {
 				lg.Printf("astro run poll (live): %v", err)
+			}
+			if iv.fivetran == iv.astro {
+				if _, err := pollFivetran(ctx, lg, st, eng, live, t); err != nil {
+					lg.Printf("fivetran poll (live): %v", err)
+				}
+			}
+		case t := <-ftC:
+			if mode == "demo" {
+				st.TouchFivetran(t)
+				continue
 			}
 			if _, err := pollFivetran(ctx, lg, st, eng, live, t); err != nil {
 				lg.Printf("fivetran poll (live): %v", err)
@@ -533,6 +565,33 @@ func env(k, def string) string {
 		return v
 	}
 	return def
+}
+
+func envInt(k string, def int) int {
+	v := strings.TrimSpace(os.Getenv(k))
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return def
+	}
+	return n
+}
+
+func envPositive(k string, def int) int {
+	n := envInt(k, def)
+	if n <= 0 {
+		return def
+	}
+	return n
+}
+
+func fivetranEvery(set, astro int) int {
+	if set <= 0 {
+		return astro
+	}
+	return set
 }
 
 func seedDemoTrend(st *store.Memory, now time.Time) {
