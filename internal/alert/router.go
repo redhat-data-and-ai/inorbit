@@ -28,8 +28,14 @@ type Router struct {
 	Notifier    Notifier
 	open        map[string]incident
 	remindAfter time.Duration
-	wg          sync.WaitGroup
+
+	startOnce sync.Once
+	queue     chan Event
+	pending   sync.WaitGroup
 }
+
+// queueSize bounds memory if Slack is down. Events beyond it are dropped and logged.
+const queueSize = 512
 
 func New(st *store.Memory, lg *log.Logger) *Router {
 	return &Router{
@@ -101,24 +107,39 @@ func (r *Router) Scan(now time.Time) []string {
 	return sent
 }
 
-// Wait blocks until in-flight sends finish. Tests use it.
-func (r *Router) Wait() { r.wg.Wait() }
+// Wait blocks until every queued event has been delivered. Tests use it.
+func (r *Router) Wait() { r.pending.Wait() }
 
-// send delivers in the background so a slow Slack call never stalls the clock tick.
+// send queues an event for the single delivery worker. One worker keeps events
+// in order (open before resolved), and the queue keeps a slow Slack call from
+// stalling the clock tick.
 func (r *Router) send(ev Event) {
-	n := r.Notifier
-	if n == nil {
-		n = LogNotifier{Log: r.Log}
+	r.startOnce.Do(func() {
+		r.queue = make(chan Event, queueSize)
+		go r.deliver()
+	})
+	r.pending.Add(1)
+	select {
+	case r.queue <- ev:
+	default:
+		r.pending.Done()
+		r.logf("alert queue full, dropped %s for %s → %s", ev.Kind, ev.DataProductID, ev.Channel)
 	}
-	r.wg.Add(1)
-	go func() {
-		defer r.wg.Done()
+}
+
+func (r *Router) deliver() {
+	for ev := range r.queue {
+		n := r.Notifier
+		if n == nil {
+			n = LogNotifier{Log: r.Log}
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
 		if err := n.Send(ctx, ev); err != nil {
 			r.logf("alert %s via %s failed for %s → %s: %v", ev.Kind, n.Name(), ev.DataProductID, ev.Channel, err)
 		}
-	}()
+		cancel()
+		r.pending.Done()
+	}
 }
 
 // subscriptionsFor adds the product's own slack_channel from config as a
