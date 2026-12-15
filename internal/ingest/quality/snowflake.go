@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/inorbit/inorbit/internal/domain"
-	sf "github.com/snowflakedb/gosnowflake"
+	sf "github.com/snowflakedb/gosnowflake/v2"
 )
 
 var identRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
