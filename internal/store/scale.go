@@ -1,6 +1,6 @@
 package store
 
-import "github.com/inorbit/inorbit/internal/domain"
+import "github.com/redhat-data-and-ai/inorbit/internal/domain"
 
 // processBaselineBytes is a conservative RSS floor for the Go runtime, HTTP
 // server, Airflow client, and one Snowflake session — not the snapshot maps.

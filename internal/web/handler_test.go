@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/alert"
-	"github.com/inorbit/inorbit/internal/api"
-	"github.com/inorbit/inorbit/internal/demo"
-	"github.com/inorbit/inorbit/internal/domain"
-	"github.com/inorbit/inorbit/internal/engine"
-	"github.com/inorbit/inorbit/internal/ingest/quality"
-	"github.com/inorbit/inorbit/internal/store"
-	"github.com/inorbit/inorbit/internal/web"
+	"github.com/redhat-data-and-ai/inorbit/internal/alert"
+	"github.com/redhat-data-and-ai/inorbit/internal/api"
+	"github.com/redhat-data-and-ai/inorbit/internal/demo"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/engine"
+	"github.com/redhat-data-and-ai/inorbit/internal/ingest/quality"
+	"github.com/redhat-data-and-ai/inorbit/internal/store"
+	"github.com/redhat-data-and-ai/inorbit/internal/web"
 )
 
 func handler(t *testing.T) http.Handler {

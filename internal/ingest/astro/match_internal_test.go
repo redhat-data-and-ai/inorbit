@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 func TestParseTagNamesFormats(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 // PipelineRows loads MARTS.PIPELINE_STATUS (or the configured table). Missing objects are skipped.

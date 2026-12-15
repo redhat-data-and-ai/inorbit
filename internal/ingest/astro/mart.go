@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 // MapMart turns warehouse PIPELINE_STATUS rows into DAGs for configured products.

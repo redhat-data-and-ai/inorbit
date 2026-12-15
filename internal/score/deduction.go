@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 func Weight(dim domain.Dimension, cfg Config) float64 {

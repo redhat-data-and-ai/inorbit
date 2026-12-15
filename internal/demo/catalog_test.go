@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/demo"
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/demo"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 func TestLoadReadsCatalogJSON(t *testing.T) {

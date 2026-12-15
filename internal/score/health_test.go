@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
-	"github.com/inorbit/inorbit/internal/score"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/score"
 )
 
 func TestBasePointsAndFailedOnlyDeduction(t *testing.T) {

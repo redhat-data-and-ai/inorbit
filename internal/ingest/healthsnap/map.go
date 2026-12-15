@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 // Map turns warehouse daily health rows into per-product series (oldest first).

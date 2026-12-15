@@ -1,4 +1,4 @@
-module github.com/inorbit/inorbit
+module github.com/redhat-data-and-ai/inorbit
 
 go 1.26.0
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 // LineageRows loads MARTS.DP_LINEAGE (or the configured table). Missing objects are skipped.

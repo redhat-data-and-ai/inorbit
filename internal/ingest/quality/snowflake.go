@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 	sf "github.com/snowflakedb/gosnowflake/v2"
 )
 

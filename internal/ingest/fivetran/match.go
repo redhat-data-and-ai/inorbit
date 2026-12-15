@@ -3,8 +3,8 @@ package fivetran
 import (
 	"strings"
 
-	"github.com/inorbit/inorbit/internal/domain"
-	"github.com/inorbit/inorbit/internal/ingest/astro"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/ingest/astro"
 )
 
 // Match assigns a Fivetran connection to a catalog product.

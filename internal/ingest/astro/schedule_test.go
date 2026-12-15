@@ -3,7 +3,7 @@ package astro
 import (
 	"testing"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 func TestCronIntervalMins(t *testing.T) {

@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
-	"github.com/inorbit/inorbit/internal/engine"
-	"github.com/inorbit/inorbit/internal/ingest/quality"
-	"github.com/inorbit/inorbit/internal/store"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/engine"
+	"github.com/redhat-data-and-ai/inorbit/internal/ingest/quality"
+	"github.com/redhat-data-and-ai/inorbit/internal/store"
 )
 
 func TestApplyStoresMissingValidation(t *testing.T) {

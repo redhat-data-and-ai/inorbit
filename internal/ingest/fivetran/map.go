@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
-	"github.com/inorbit/inorbit/internal/pipeline"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/pipeline"
 )
 
 func toDAG(p domain.DataProduct, group groupAPI, conn connectionAPI, dashboardBase string, now time.Time) domain.DAG {
