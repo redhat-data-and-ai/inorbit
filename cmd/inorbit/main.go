@@ -78,6 +78,8 @@ func main() {
 	})
 	eng := engine.New(st)
 	alerts := alert.New(st, lg)
+	alerts.Notifier = alert.NotifierFromEnv(lg)
+	lg.Printf("alerts: delivering via %s", alerts.Notifier.Name())
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
