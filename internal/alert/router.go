@@ -1,8 +1,10 @@
 package alert
 
 import (
+	"context"
 	"log"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/inorbit/inorbit/internal/domain"
@@ -14,50 +16,73 @@ type incident struct {
 	OpenedAt   time.Time
 	LastSentAt time.Time
 	Summary    string
+	Event      Event // last event sent, reused for the resolved message
 }
 
+// Router turns snapshot facts into incidents and sends them to subscribed channels.
+// One incident per (fact, channel, audience): alert once, remind every remindAfter,
+// resolve when the fact clears.
 type Router struct {
-	Store    *store.Memory
-	Log      *log.Logger
-	open     map[string]incident
+	Store       *store.Memory
+	Log         *log.Logger
+	Notifier    Notifier
+	open        map[string]incident
 	remindAfter time.Duration
+	wg          sync.WaitGroup
 }
 
 func New(st *store.Memory, lg *log.Logger) *Router {
 	return &Router{
 		Store:       st,
 		Log:         lg,
+		Notifier:    LogNotifier{Log: lg},
 		open:        map[string]incident{},
 		remindAfter: 24 * time.Hour,
 	}
 }
 
-// Scan emits subscribe-only alerts from the current snapshot. Local default is log.
+// Scan evaluates the current snapshot and sends open, remind, and resolved events.
+// It returns a short line per event, for logs and tests.
 func (r *Router) Scan(now time.Time) []string {
 	now = now.UTC()
 	var sent []string
 	active := map[string]struct{}{}
 	for _, snap := range r.Store.AllSnapshots() {
 		facts := factsFor(snap)
+		if len(facts) == 0 {
+			continue
+		}
+		subs := subscriptionsFor(snap.DataProduct, r.Store.SubsFor(snap.DataProduct.ID))
 		for _, f := range facts {
-			active[f.key] = struct{}{}
-			for _, sub := range r.Store.SubsFor(snap.DataProduct.ID) {
+			for _, sub := range subs {
 				if !matches(sub.Audience, f.kind) {
 					continue
 				}
-				msg := f.summary + " → " + sub.SlackChannel + " (" + string(sub.Audience) + ")"
-				prev, exists := r.open[f.key]
+				key := f.key + "|" + sub.SlackChannel + "|" + string(sub.Audience)
+				active[key] = struct{}{}
+				ev := Event{
+					DataProductID: snap.DataProduct.ID,
+					DataProduct:   snap.DataProduct.Name,
+					Owner:         snap.DataProduct.OwnerTeam,
+					Channel:       sub.SlackChannel,
+					Audience:      string(sub.Audience),
+					Summary:       f.summary,
+					At:            now,
+				}
+				prev, exists := r.open[key]
 				if !exists {
-					r.open[f.key] = incident{Key: f.key, OpenedAt: now, LastSentAt: now, Summary: f.summary}
-					r.logf("ALERT open: %s", msg)
-					sent = append(sent, msg)
+					ev.Kind, ev.OpenedAt = EventOpen, now
+					r.open[key] = incident{Key: key, OpenedAt: now, LastSentAt: now, Summary: f.summary, Event: ev}
+					r.send(ev)
+					sent = append(sent, "open:"+key)
 					continue
 				}
 				if now.Sub(prev.LastSentAt) >= r.remindAfter {
-					prev.LastSentAt = now
-					r.open[f.key] = prev
-					r.logf("ALERT remind: %s", msg)
-					sent = append(sent, msg)
+					ev.Kind, ev.OpenedAt = EventRemind, prev.OpenedAt
+					prev.LastSentAt, prev.Event = now, ev
+					r.open[key] = prev
+					r.send(ev)
+					sent = append(sent, "remind:"+key)
 				}
 			}
 		}
@@ -67,10 +92,52 @@ func (r *Router) Scan(now time.Time) []string {
 			continue
 		}
 		delete(r.open, k)
-		r.logf("ALERT resolved: %s (%s)", k, inc.Summary)
+		ev := inc.Event
+		ev.Kind, ev.OpenedAt, ev.At = EventResolved, inc.OpenedAt, now
+		ev.Summary = "Cleared: " + inc.Summary
+		r.send(ev)
 		sent = append(sent, "resolved:"+k)
 	}
 	return sent
+}
+
+// Wait blocks until in-flight sends finish. Tests use it.
+func (r *Router) Wait() { r.wg.Wait() }
+
+// send delivers in the background so a slow Slack call never stalls the clock tick.
+func (r *Router) send(ev Event) {
+	n := r.Notifier
+	if n == nil {
+		n = LogNotifier{Log: r.Log}
+	}
+	r.wg.Add(1)
+	go func() {
+		defer r.wg.Done()
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := n.Send(ctx, ev); err != nil {
+			r.logf("alert %s via %s failed for %s → %s: %v", ev.Kind, n.Name(), ev.DataProductID, ev.Channel, err)
+		}
+	}()
+}
+
+// subscriptionsFor adds the product's own slack_channel from config as a
+// developer subscription, so a catalog entry alone is enough to get alerts.
+func subscriptionsFor(dp domain.DataProduct, subs []domain.Subscription) []domain.Subscription {
+	if dp.SlackChannel == "" {
+		return subs
+	}
+	for _, s := range subs {
+		if s.SlackChannel == dp.SlackChannel && s.Audience == domain.AudienceDeveloper {
+			return subs
+		}
+	}
+	return append(subs, domain.Subscription{
+		ID:            dp.ID + ":config",
+		DataProductID: dp.ID,
+		Audience:      domain.AudienceDeveloper,
+		SlackChannel:  dp.SlackChannel,
+	})
 }
 
 type fact struct {
@@ -85,14 +152,18 @@ func factsFor(s domain.Snapshot) []fact {
 		out = append(out, fact{
 			key:     s.DataProduct.ID + ":health",
 			kind:    "business",
-			summary: s.DataProduct.Name + " health " + string(s.Health.Status) + " score " + trim(s.Health.HealthScore),
+			summary: "Health " + string(s.Health.Status) + ", score " + trim(s.Health.HealthScore),
 		})
 	}
 	if s.Freshness.FreshnessStatus == domain.FreshnessRed {
+		summary := "Freshness RED"
+		if s.Freshness.StatusReason != "" {
+			summary += ": " + s.Freshness.StatusReason
+		}
 		out = append(out, fact{
 			key:     s.DataProduct.ID + ":freshness",
 			kind:    "business",
-			summary: s.DataProduct.Name + " freshness RED",
+			summary: summary,
 		})
 	}
 	for _, p := range s.Pipeline {
@@ -100,7 +171,7 @@ func factsFor(s domain.Snapshot) []fact {
 			out = append(out, fact{
 				key:     s.DataProduct.ID + ":dag:" + p.DAGID,
 				kind:    "developer",
-				summary: p.DAGID + " " + string(p.DAGOverallStatus),
+				summary: "Pipeline " + p.DAGID + " " + string(p.DAGOverallStatus),
 			})
 		}
 	}
@@ -115,7 +186,7 @@ func matches(aud domain.Audience, kind string) bool {
 }
 
 func trim(v float64) string {
-	return strconv.FormatFloat(v, 'f', 2, 64)
+	return strconv.FormatFloat(v, 'f', 0, 64)
 }
 
 func (r *Router) logf(format string, args ...any) {
