@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 // Source is implemented by a Snowflake watermark reader in live mode.

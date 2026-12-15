@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 // Map turns warehouse DP_LINEAGE rows into one Lineage record per configured product.

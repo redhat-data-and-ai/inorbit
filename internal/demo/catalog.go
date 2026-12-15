@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/config"
-	"github.com/inorbit/inorbit/internal/domain"
-	"github.com/inorbit/inorbit/internal/ingest/fivetran"
+	"github.com/redhat-data-and-ai/inorbit/internal/config"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/ingest/fivetran"
 )
 
 // Resolve finds the demo catalog JSON. Prefer an explicit path, then

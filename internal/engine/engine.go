@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
-	"github.com/inorbit/inorbit/internal/ingest/fivetran"
-	"github.com/inorbit/inorbit/internal/pipeline"
-	"github.com/inorbit/inorbit/internal/score"
-	"github.com/inorbit/inorbit/internal/store"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/ingest/fivetran"
+	"github.com/redhat-data-and-ai/inorbit/internal/pipeline"
+	"github.com/redhat-data-and-ai/inorbit/internal/score"
+	"github.com/redhat-data-and-ai/inorbit/internal/store"
 )
 
 type Engine struct {

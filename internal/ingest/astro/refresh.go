@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 // RefreshDueMartRuns replaces a lagged warehouse row with the latest Airflow

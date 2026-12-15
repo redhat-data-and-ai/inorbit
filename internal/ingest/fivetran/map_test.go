@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
 )
 
 func TestConnectionStatusFailedAfterSuccess(t *testing.T) {

@@ -1,6 +1,6 @@
 package config
 
-import "github.com/inorbit/inorbit/internal/score"
+import "github.com/redhat-data-and-ai/inorbit/internal/score"
 
 // ScoreConfig overrides Health Score v2. Omit a field to keep the built-in
 // default. Only FAILED checks deduct. Passed checks contribute 0.

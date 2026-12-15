@@ -3,7 +3,7 @@ package astro_test
 import (
 	"testing"
 
-	"github.com/inorbit/inorbit/internal/ingest/astro"
+	"github.com/redhat-data-and-ai/inorbit/internal/ingest/astro"
 )
 
 func TestAirflowAPIBasesInsertsDeploymentID(t *testing.T) {

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/inorbit/inorbit/internal/domain"
-	"github.com/inorbit/inorbit/internal/pipeline"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/pipeline"
 )
 
 func TestFrequencyDisplay(t *testing.T) {

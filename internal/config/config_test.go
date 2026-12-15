@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/inorbit/inorbit/internal/config"
-	"github.com/inorbit/inorbit/internal/domain"
-	"github.com/inorbit/inorbit/internal/score"
+	"github.com/redhat-data-and-ai/inorbit/internal/config"
+	"github.com/redhat-data-and-ai/inorbit/internal/domain"
+	"github.com/redhat-data-and-ai/inorbit/internal/score"
 )
 
 func TestLoadExpandsEnvAndSkipsEmptyURLs(t *testing.T) {
