@@ -104,7 +104,7 @@ func TestMountServesConsoleAndLeavesAPI(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "Last Run") || !strings.Contains(rec.Body.String(), "Reliability") {
 		t.Fatal("ui js missing expandable pipeline columns")
 	}
-	if !strings.Contains(rec.Body.String(), "flag custom") || !strings.Contains(rec.Body.String(), ">Open</th>") {
+	if !strings.Contains(rec.Body.String(), `pfLabel("Custom"`) || !strings.Contains(rec.Body.String(), ">Open</th>") {
 		t.Fatal("ui js missing custom badge or Open column")
 	}
 	if !strings.Contains(rec.Body.String(), "alert-banner") || !strings.Contains(rec.Body.String(), "warnings") {
