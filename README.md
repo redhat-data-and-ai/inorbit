@@ -32,7 +32,7 @@ flowchart LR
 
 ## Quick start (2 minutes, no accounts needed)
 
-You need [Go 1.23+](https://go.dev/dl/) and `make`.
+You need [Go 1.26+](https://go.dev/dl/) and `make`. Go downloads the patched toolchain pinned in `go.mod` on first run.
 
 ```bash
 git clone https://github.com/redhat-data-and-ai/inorbit.git
