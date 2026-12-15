@@ -1,5 +1,8 @@
 .PHONY: test run run-live build ui.prepare
 
+# Override when 8080 is busy: make run ADDR=:9090
+ADDR ?= :8080
+
 ui.prepare:
 	rm -rf internal/web/embed/dist
 	mkdir -p internal/web/embed/dist
@@ -9,7 +12,7 @@ test: ui.prepare
 	go test ./...
 
 run: ui.prepare
-	go run ./cmd/inorbit -mode=demo -config=configs/demo.json -addr=:8080
+	go run ./cmd/inorbit -mode=demo -config=configs/demo.json -addr=$(ADDR)
 
 run-live: ui.prepare
 	@set -a; \
@@ -24,7 +27,7 @@ run-live: ui.prepare
 	fi; \
 	cfg=configs/live.json; \
 	if [ ! -f $$cfg ]; then cfg=configs/live.example.json; fi; \
-	go run ./cmd/inorbit -mode=live -config=$$cfg -addr=:8080
+	go run ./cmd/inorbit -mode=live -config=$$cfg -addr=$(ADDR)
 
 build: ui.prepare
 	mkdir -p bin
