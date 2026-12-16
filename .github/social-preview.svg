@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <rect width="1280" height="640" fill="#0f172a"/>
+  <!-- orbit motif -->
+  <g fill="none" stroke="#1e3a8a" stroke-width="2">
+    <ellipse cx="1040" cy="320" rx="210" ry="210"/>
+    <ellipse cx="1040" cy="320" rx="150" ry="150"/>
+    <ellipse cx="1040" cy="320" rx="90" ry="90"/>
+  </g>
+  <circle cx="1040" cy="320" r="38" fill="#2563eb"/>
+  <circle cx="1040" cy="110" r="14" fill="#16a34a"/>
+  <circle cx="1190" cy="320" r="14" fill="#16a34a"/>
+  <circle cx="1040" cy="470" r="14" fill="#d97706"/>
+  <circle cx="950" cy="320" r="12" fill="#16a34a"/>
+  <circle cx="976" cy="256" r="11" fill="#dc2626"/>
+  <circle cx="1146" cy="426" r="12" fill="#16a34a"/>
+
+  <text x="80" y="210" font-size="104" font-weight="800" fill="#ffffff">InOrbit</text>
+  <text x="84" y="280" font-size="38" font-weight="600" fill="#93c5fd">Observability for data products</text>
+  <text x="84" y="350" font-size="27" fill="#cbd5e1">Health, freshness, data quality, and lineage</text>
+  <text x="84" y="390" font-size="27" fill="#cbd5e1">for every data product, on one screen,</text>
+  <text x="84" y="430" font-size="27" fill="#cbd5e1">with real-time Slack alerts.</text>
+
+  <g font-size="22" font-weight="600" fill="#e2e8f0">
+    <rect x="84" y="490" width="118" height="44" rx="22" fill="#1e293b"/><text x="110" y="519">Airflow</text>
+    <rect x="214" y="490" width="122" height="44" rx="22" fill="#1e293b"/><text x="240" y="519">Fivetran</text>
+    <rect x="348" y="490" width="74" height="44" rx="22" fill="#1e293b"/><text x="373" y="519">dbt</text>
+    <rect x="434" y="490" width="140" height="44" rx="22" fill="#1e293b"/><text x="459" y="519">Snowflake</text>
+    <rect x="586" y="490" width="100" height="44" rx="22" fill="#1e293b"/><text x="612" y="519">Slack</text>
+  </g>
+  <text x="84" y="590" font-size="20" fill="#64748b">Open source · Apache 2.0 · Go</text>
+</svg>
