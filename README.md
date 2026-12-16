@@ -6,6 +6,8 @@
 - **Real-time alerts** when a product's health drops, data goes stale, or a pipeline fails, plus a recovery message when it's fixed.
 - **Config, not code.** Products are JSON. There is no built-in product list, account, or warehouse name.
 
+📝 **Why we built it:** [Every Tool Knew. Nobody Was Told: Data Product Observability for the Data Mesh](https://rakeshsharma549067.substack.com/p/data-product-observability-data-mesh)
+
 ```mermaid
 flowchart LR
   subgraph sources [Signals you already have]
@@ -126,6 +128,7 @@ curl -s -X POST localhost:8080/v1/subscriptions \
 
 | Topic | Where |
 |---|---|
+| Why InOrbit exists, and the problem it solves | [Blog post](https://rakeshsharma549067.substack.com/p/data-product-observability-data-mesh) |
 | Going live, matching rules, quality sources, HTTP API, poll intervals, scale, alerts | [setup/configuration.md](setup/configuration.md) |
 | Warehouse table columns and health-score settings | [setup/warehouse.md](setup/warehouse.md) |
 | Running in a container | [deploy/](deploy/) |
