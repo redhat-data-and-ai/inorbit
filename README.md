@@ -1,5 +1,7 @@
 # InOrbit
 
+[![ci](https://github.com/redhat-data-and-ai/inorbit/actions/workflows/ci.yml/badge.svg)](https://github.com/redhat-data-and-ai/inorbit/actions/workflows/ci.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+
 **Live observability for data products.** InOrbit is one Go process. It polls Airflow, Fivetran, and your warehouse checks, scores every data product in memory, and serves a dashboard, a JSON API, and Slack alerts from that one live snapshot.
 
 - **One screen** for every data product: health, freshness, pipelines, quality, lineage, owner.
@@ -143,7 +145,7 @@ make build          # writes bin/inorbit
 
 ## Contributing
 
-Issues and pull requests are welcome. Run `make test` before you open a PR, and keep each commit to one change.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and conventions. Report security issues privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
