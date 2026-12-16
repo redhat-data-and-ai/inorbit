@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/redhat-data-and-ai/inorbit/security/advisories/new
+    about: Please report security issues privately, not as public issues.
+  - name: Why InOrbit exists
+    url: https://rakeshsharma549067.substack.com/p/data-product-observability-data-mesh
+    about: The blog post behind the project.
